@@ -214,7 +214,7 @@ function roleBlock(o: Opportunity): string {
  * Stage 1, the quick part: find and read the real posting, then the honest fit read.
  * Runs on the fast model. The result is a summary card; nothing else is built until I say go.
  */
-export async function buildSummary(opportunityId: number, opts: { context?: string } = {}): Promise<{ opportunity: Opportunity; skipped: boolean }> {
+export async function buildSummary(opportunityId: number, opts: { context?: string; userAsked?: boolean } = {}): Promise<{ opportunity: Opportunity; skipped: boolean }> {
   const o = getOpportunity(opportunityId);
   if (!o) throw new Error(`No opportunity ${opportunityId}`);
   updateOpportunity(o.id, { pack_status: "summarizing", pack_error: null });
@@ -240,10 +240,10 @@ export async function buildSummary(opportunityId: number, opts: { context?: stri
       system: systemPrompt("Your job now is step 2 of the playbook: the honest fit read. Facts about me are in the evidence list; nothing else counts."),
       prompt: `<evidence>\n${evidence}\n</evidence>\n\n${roleBlock(getOpportunity(o.id)!)}${posting.still_open === false ? "\nNOTE: the posting looks closed." : ""}`,
     });
-    // JH_FIT_SKIP=0: a low fit is only labelled ("Not a fit") and stays listed; a closed posting
-    // is still skipped.
+    // A low fit is only labelled ("Not a fit") and stays listed when JH_FIT_SKIP=0, or when I
+    // already pressed Prepare. A closed posting is always skipped.
     const lowFit = fit.gate_result === "skip" || fit.verdict === "skip";
-    const skipped = posting.still_open === false || (lowFit && process.env.JH_FIT_SKIP !== "0");
+    const skipped = posting.still_open === false || (lowFit && !opts.userAsked && process.env.JH_FIT_SKIP !== "0");
     updateOpportunity(o.id, {
       gate_result: fit.gate_result,
       hard_gate: fit.hard_gate,

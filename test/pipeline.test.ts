@@ -129,6 +129,19 @@ test("JH_FIT_SKIP=0: a hard-gate role stays listed as Not a fit, with the reason
   }
 });
 
+test("pressing Prepare on an unread role builds the pack even when the fit read is low", async () => {
+  fakeAi({ fit: { gate_result: "skip", hard_gate: "US only, no sponsorship", skip_reason: "US-only with no visa path.", fit_read: "…", verdict: "skip", next_step: "None" } });
+  const { runPacks } = await import("../src/jobs.ts");
+  const o = upsertOpportunity("Gamma", "Analytics Consultant", { status: "found", pack_status: "approved" });
+  await runPacks();
+  const after = getOpportunity(o.id)!;
+  assert.equal(after.status, "ready"); // prepared, not skipped
+  assert.equal(after.fit_verdict, "skip"); // still labelled Not a fit
+  assert.equal(after.pack_status, "ready");
+  assert.equal(calls.filter((c) => c.startsWith("fit")).length, 1); // one fit read, no second one
+  assert.ok(calls.some((c) => c.startsWith("resume")));
+});
+
 test("a resume line with an invented number gets one rewrite, then is flagged", async () => {
   const bad = structuredClone(sample);
   bad.experience[1].bullets[0].text = "Creator referrals grew 9x.";
