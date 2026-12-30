@@ -240,14 +240,17 @@ export async function buildSummary(opportunityId: number, opts: { context?: stri
       system: systemPrompt("Your job now is step 2 of the playbook: the honest fit read. Facts about me are in the evidence list; nothing else counts."),
       prompt: `<evidence>\n${evidence}\n</evidence>\n\n${roleBlock(getOpportunity(o.id)!)}${posting.still_open === false ? "\nNOTE: the posting looks closed." : ""}`,
     });
-    const skipped = fit.gate_result === "skip" || fit.verdict === "skip" || posting.still_open === false;
+    // JH_FIT_SKIP=0: a low fit is only labelled ("Not a fit") and stays listed; a closed posting
+    // is still skipped.
+    const lowFit = fit.gate_result === "skip" || fit.verdict === "skip";
+    const skipped = posting.still_open === false || (lowFit && process.env.JH_FIT_SKIP !== "0");
     updateOpportunity(o.id, {
       gate_result: fit.gate_result,
       hard_gate: fit.hard_gate,
       fit_read: fit.fit_read,
       fit_verdict: fit.verdict,
       next_step: fit.next_step,
-      skip_reason: skipped ? fit.skip_reason ?? (posting.still_open === false ? "Posting is closed." : fit.hard_gate) : null,
+      skip_reason: skipped || lowFit ? fit.skip_reason ?? (posting.still_open === false ? "Posting is closed." : fit.hard_gate) : null,
       status: skipped ? "skipped" : undefined,
       pack_status: "summary",
     });
