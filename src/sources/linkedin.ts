@@ -181,10 +181,13 @@ async function readTrackerTab(ctx: BrowserContext, tab: Tab, maxScrolls: number)
     const before = all.size;
     for (const c of await readJobCards(page)) all.set(c.jobId, c);
     if (i > 0 && all.size === before) {
-      // Some lists load more with a button rather than on scroll.
+      // Some lists load more with a button rather than on scroll; the Job tracker is split
+      // into numbered pages with a Next button.
       const more = page.getByRole("button", { name: /show more|load more|see more/i }).first();
-      if (!(await more.isVisible().catch(() => false))) break;
-      await more.click().catch(() => {});
+      const next = page.getByRole("button", { name: /^next$/i }).first();
+      if (await more.isVisible().catch(() => false)) await more.click().catch(() => {});
+      else if ((await next.isVisible().catch(() => false)) && (await next.isEnabled().catch(() => false))) { await next.click().catch(() => {}); await pause(); }
+      else break;
     }
     await scrollToEnd(page, 2);
   }
